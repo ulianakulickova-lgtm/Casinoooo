@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Карточки для печати — Казино «Клиент в центре»</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <style>
+    :root { --red: #b3141e; --ink: #141212; --cream: #f1e8d6; --gold: #8d6a3a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Montserrat', sans-serif; background: #070707; color: var(--cream); }
+    .controls { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; padding: 14px; background: rgba(7,7,7,.95); border-bottom: 1px solid rgba(201,163,106,.3); }
+    .controls h1 { margin: 0 12px 0 0; font: italic 700 22px/1 'Playfair Display', serif; }
+    .controls input { width: 150px; padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(241,232,214,.3); background: #121010; color: var(--cream); font: 600 14px 'Montserrat', sans-serif; }
+    .controls button { padding: 11px 22px; border: 0; border-radius: 999px; background: var(--red); color: #fff; font: 600 14px/1 'Oswald', sans-serif; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+    .controls .ghost { background: transparent; border: 1px solid rgba(241,232,214,.4); color: var(--cream); }
+    .controls p { width: 100%; margin: 0; text-align: center; font-size: 13px; color: rgba(241,232,214,.6); }
+    .sheets { display: grid; justify-content: center; gap: 24px; padding: 24px; }
+    .sheet { width: 210mm; min-height: 297mm; padding: 10mm; background: #fff; color: var(--ink); display: flex; flex-direction: column; gap: 8mm; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+    .cut { border: .3mm dashed #b8b0a3; }
+    .tent { height: 70mm; display: grid; grid-template-rows: 1fr 1fr; position: relative; }
+    .tent > div { display: grid; place-items: center; font: italic 700 15mm/1 'Playfair Display', serif; text-align: center; padding: 0 8mm; }
+    .tent > div:first-child { transform: rotate(180deg); }
+    .tent::after { content: 'сгиб'; position: absolute; left: 0; right: 0; top: 50%; border-top: .3mm dotted #b8b0a3; font: 500 2.6mm/1 'Montserrat'; color: #b8b0a3; text-align: right; padding-right: 2mm; }
+    .tent small { display: block; font: 500 3.2mm/1 'Oswald', sans-serif; letter-spacing: .4em; text-transform: uppercase; color: var(--gold); margin-bottom: 2mm; font-style: normal; }
+    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; }
+    .card { position: relative; height: 88mm; display: grid; place-items: center; border-radius: 4mm; overflow: hidden; }
+    .card.red { color: var(--red); } .card.black { color: var(--ink); }
+    .card .big { font: 700 44mm/1 'Oswald', sans-serif; }
+    .card .suit { position: absolute; font: 700 20mm/1 'Playfair Display', serif; }
+    .card .s1 { top: 4mm; left: 5mm; } .card .s2 { bottom: 4mm; right: 5mm; transform: rotate(180deg); }
+    .card .final { position: absolute; bottom: 6mm; left: 0; right: 0; text-align: center; font: 600 3.4mm/1.2 'Montserrat'; color: #6d675f; text-transform: uppercase; letter-spacing: .08em; }
+    .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; justify-items: center; }
+    .chip { width: 58mm; height: 58mm; border-radius: 50%; display: grid; place-items: center; border: 5mm dashed var(--c); outline: .3mm dashed #b8b0a3; outline-offset: 1.5mm; }
+    .chip span { width: 38mm; height: 38mm; border-radius: 50%; display: grid; place-items: center; border: .8mm solid var(--c); font: 700 15mm/1 'Oswald', sans-serif; color: var(--c); }
+    .chip.c100 { --c: var(--ink); } .chip.c300 { --c: var(--gold); } .chip.c500 { --c: var(--red); }
+    .foot { margin-top: auto; display: flex; justify-content: space-between; font: 500 3mm/1 'Montserrat'; color: #8d867c; }
+    @page { size: A4; margin: 0; }
+    @media print {
+      body { background: #fff; }
+      .controls { display: none; }
+      .sheets { padding: 0; gap: 0; }
+      .sheet { box-shadow: none; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+    @media (max-width: 860px) { .sheets { justify-content: start; overflow-x: auto; } }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <h1>Карточки для печати</h1>
+    <div id="names"></div>
+    <button type="button" class="ghost" id="minus">− команда</button>
+    <button type="button" class="ghost" id="plus">+ команда</button>
+    <button type="button" id="print">Печать</button>
+    <p>Один лист А4 на команду: табличка с названием, карточки ответов 1 / 2 / 3 и фишки ставок 100 / 300 / 500. Режьте по пунктиру, табличку сгибайте пополам.</p>
+  </div>
+  <div class="sheets" id="sheets"></div>
+  <script>
+    (function () {
+      var names = ['Команда 1', 'Команда 2', 'Команда 3', 'Команда 4', 'Команда 5', 'Команда 6'];
+      var count = 4;
+      try {
+        var s = JSON.parse(localStorage.getItem('client-casino-state-v1'));
+        if (s && s.names) names = s.names.concat(names.slice(s.names.length));
+        if (s && s.teamCount) count = s.teamCount;
+      } catch (e) {}
+      var suits = ['♠', '♥', '♦'];
+      function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+      function draw() {
+        document.getElementById('names').innerHTML = names.slice(0, count).map(function (n, i) {
+          return '<input data-i="' + i + '" value="' + esc(n) + '" aria-label="Команда ' + (i + 1) + '">';
+        }).join(' ');
+        var html = '';
+        for (var t = 0; t < count; t++) {
+          var name = esc(names[t]);
+          html += '<section class="sheet">' +
+            '<div class="tent cut"><div><span><small>Казино «Клиент в центре»</small>' + name + '</span></div><div><span><small>Казино «Клиент в центре»</small>' + name + '</span></div></div>' +
+            '<div class="row">' + [0, 1, 2].map(function (k) {
+              var fin = k === 0 ? 'финал: больше' : k === 1 ? 'финал: меньше' : '';
+              return '<div class="card cut ' + (k === 0 ? 'black' : 'red') + '"><span class="suit s1">' + suits[k] + '</span><span class="big">' + (k + 1) + '</span><span class="suit s2">' + suits[k] + '</span>' + (fin ? '<span class="final">' + fin + '</span>' : '') + '</div>';
+            }).join('') + '</div>' +
+            '<div class="chips">' + [100, 300, 500].map(function (v) { return '<div class="chip c' + v + '"><span>' + v + '</span></div>'; }).join('') + '</div>' +
+            '<div class="foot"><span>' + name + '</span><span>ПИМ · Тема 2 · Опытоцентричность</span></div>' +
+            '</section>';
+        }
+        document.getElementById('sheets').innerHTML = html;
+      }
+      document.addEventListener('input', function (e) {
+        if (e.target.dataset.i != null) {
+          names[+e.target.dataset.i] = e.target.value;
+          var foot = document.querySelectorAll('.sheet')[+e.target.dataset.i];
+          if (foot) { var tmp = document.activeElement; draw(); var el = document.querySelector('[data-i="' + tmp.dataset.i + '"]'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+        }
+      });
+      document.getElementById('minus').onclick = function () { count = Math.max(2, count - 1); draw(); };
+      document.getElementById('plus').onclick = function () { count = Math.min(6, count + 1); draw(); };
+      document.getElementById('print').onclick = function () { window.print(); };
+      draw();
+    })();
+  </script>
+</body>
+</html>
